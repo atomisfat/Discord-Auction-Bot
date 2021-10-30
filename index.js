@@ -1,0 +1,66 @@
+require('dotenv').config();
+const Discord = require('discord.js');
+// require Nuggies package
+const Nuggies = require('nuggies');
+const client = new Discord.Client();
+// require discord-buttons package
+require('discord-buttons')(client);
+const fs = require('fs');
+// login to the bot
+client.login('OTAzNDAxNTgxMzcyOTAzNTA1.YXscSQ.ENw17n4NSp6mC7wzoKUabXPUdZw');
+
+client.on('ready', () => {
+    console.log(`${client.user.tag} is online.`)
+});
+
+Nuggies.handleInteractions(client)
+
+client.commands = new Discord.Collection();
+client.aliases = new Discord.Collection();
+
+fs.readdir('./commands/', (err, files) => {
+    if (err) console.log(err);
+    const file = files.filter(f => f.split('.').pop() === 'js');
+    if (file.length < 1) {
+        console.log('No Commands.');
+        return;
+    }
+    file.forEach(f => {
+        const pull = require(`./commands/${f}`);
+        client.commands.set(pull.config.name, pull);
+        pull.config.aliases.forEach(aliases => client.aliases.set(aliases, pull.config.name));
+    });
+});
+
+client.on('guildMemberAdd', member => {
+    if (Date.now() - member.user.createdAt > 1000*60*60*24*10) {
+        console.log('User allowed | ' + member.displayName + ' | ' + member.user.createdAt)
+      } else {
+          console.log('Account younger than 2 weeks | ' + member.displayName + ' | ' + member.user.createdAt)
+
+          const channel = client.channels.cache.get('896546428204224515');
+            channel.send(`<@${member}> Tried to join but was kicked - account is younger than __2 weeks__.`)
+
+          member.kick();
+      }
+});
+
+
+client.on('message', async message => {
+    const prefix = '!'
+    if (message.author.bot) return;
+    if (message.content.startsWith(prefix)) {
+        const messageArray = message.content.split(' ');
+        const cmd = messageArray[0]
+        const args = messageArray.slice(1);
+        const command = client.commands.get(cmd.slice(prefix.length)) || client.commands.get(client.aliases.get(cmd.slice(prefix.length)));
+        if (command) {
+            if (!command.config.botPerms) return console.log("You didn't provide botPerms");
+            if (!Array.isArray(command.config.botPerms)) return console.log('botPerms must be an array.');
+            if (!command.config.userPerms) return console.log("You didn't provide userPerms.");
+            if (!Array.isArray(command.config.userPerms)) return console.log('userPerms must be an array.')
+
+            command.run(client, message, args);
+        }
+    }
+});
